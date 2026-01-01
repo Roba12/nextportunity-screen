@@ -1,0 +1,61 @@
+name: Auto-Grade Candidate Tests
+
+on: [push, pull_request]
+
+jobs:
+  grade:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+    
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.9'
+    
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install pytest
+    
+    - name: Run tests and calculate score
+      run: |
+        echo "🧪 Running candidate tests..."
+        python test_task.py
+        
+        echo ""
+        echo "📊 Detailed test results:"
+        python -m pytest test_task.py -v
+        
+        # Calculate and display final score
+        SCORE=$(python -c "
+        import sys
+        sys.path.append('.')
+        from test_task import calculate_score
+        score = calculate_score()
+        sys.exit(0 if score > 0 else 1)" 2>&1 | grep -oP 'Score: \K\d+')
+        
+        echo ""
+        echo "🚀 FINAL SCORE: $SCORE/100"
+        
+        # Create summary for GitHub Actions
+        echo "TEST_SCORE=$SCORE" >> $GITHUB_ENV
+        
+        if [ "$SCORE" -lt 100 ]; then
+          echo "Some tests failed. Candidate needs to review their implementation."
+          exit 1
+        else
+          echo "All tests passed! ✅"
+          exit 0
+        fi
+    
+    - name: Upload test results
+      if: always()
+      uses: actions/upload-artifact@v3
+      with:
+        name: test-results
+        path: |
+          solution.py
+          test_task.py
